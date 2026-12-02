@@ -1,1 +1,23 @@
-# Crdeck
+# Duo Roll
+
+A Clash Royale deck generator for 2v2. Roll two complementary decks, or generate one deck for solo queue. Lock or ban cards, adjust Evolution, Hero, and Wild slots, and choose a Tower Troop. Copy a deck into Clash Royale from the import link or scan its QR code.
+
+## Run locally
+
+Serve the static files from `docs/`. From the repository root, run:
+
+```sh
+python3 -m http.server 8000 --directory docs
+```
+
+Open [localhost:8000](http://localhost:8000). The app has no build step or runtime API credentials.
+
+## GitHub Pages
+
+In **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/docs`, and save. GitHub Pages deploys pushes that change the published files. The app uses relative paths so it works from the repository's Pages URL or a custom domain.
+
+The roster and forms are a dated snapshot. Update `docs/cards.js`, `docs/forms.js`, and the corresponding artwork when cards or forms change. The deck archetypes and pairing notes are in `docs/meta.js`.
+
+## Credits
+
+Unofficial fan project. Clash Royale and card artwork belong to Supercell. In-app methodology lists card catalog and deck data sources. The QR library's MIT notice is in `docs/vendor/LICENSE.txt`.
