@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c1019">
+  <meta name="description" content="Roll two Clash Royale decks that work together, with every current card and in-game import.">
+  <title>Duo Roll | Clash Royale 2v2 Deck Generator</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffcb62'/%3E%3Cpath d='M18 45 45 18m0 27L18 18m8 25-8-8m28 0-8 8' fill='none' stroke='%23181c28' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="wordmark" href="./" aria-label="Duo Roll home"><span class="brand-icon" data-icon="swords"></span><span>DUO<span class="brand-accent">ROLL</span></span></a>
+      <nav aria-label="Site">
+        <a class="nav-current" href="#generator">Generator</a>
+        <button type="button" class="nav-button" data-open="pool"><span data-icon="cards"></span><span>Card pool</span></button>
+        <button type="button" class="nav-button" data-open="saved"><span data-icon="bookmark"></span><span>Saved</span><span class="nav-count" id="saved-count" hidden></span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="banner" aria-labelledby="page-title">
+      <div class="banner-copy">
+        <p class="eyebrow"><span data-icon="swords"></span> CLASH ROYALE · 2V2 DECK GENERATOR</p>
+        <h1 id="page-title">DUO ROLL<span>.</span></h1>
+        <p class="banner-description">Spin up two decks that actually work together.</p>
+      </div>
+    </section>
+
+    <div class="workspace" id="generator">
+      <section class="settings panel" aria-labelledby="settings-title">
+        <h2 id="settings-title"><span data-icon="settings"></span>Roll settings</h2>
+        <fieldset>
+          <legend>Queue</legend>
+          <div class="segmented">
+            <label><input type="radio" name="format" value="duo" checked><span><i data-icon="team"></i>Duo</span></label>
+            <label><input type="radio" name="format" value="solo"><span><i data-icon="person"></i>Solo</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="variance-field">
+          <legend>Randomness</legend>
+          <div class="segmented variance">
+            <label><input type="radio" name="mode" value="tight"><span>Meta</span></label>
+            <label><input type="radio" name="mode" value="balanced" checked><span>Balanced</span></label>
+            <label><input type="radio" name="mode" value="wild"><span>Wild</span></label>
+          </div>
+          <p class="setting-hint" id="mode-hint">Keep the core. Mix up the support cards.</p>
+        </fieldset>
+        <label class="select-label" for="style">Your playstyle</label>
+        <select id="style">
+          <option value="any">Surprise me</option>
+          <option value="cycle">Fast cycle</option>
+          <option value="bridge">Bridge spam</option>
+          <option value="bait">Spell bait</option>
+          <option value="control">Control / siege</option>
+          <option value="beatdown">Beatdown</option>
+          <option value="air">Air offense</option>
+        </select>
+        <button type="button" class="preferences" data-open="pool"><span data-icon="sliders"></span><span>Lock or ban cards</span><span class="pref-count" id="pref-count" hidden></span></button>
+        <button id="roll" type="button" class="roll-button"><span data-icon="dice"></span><span id="roll-label">Roll the duo</span></button>
+        <p class="shortcut">Press <kbd>R</kbd> to reroll</p>
+      </section>
+
+      <section aria-labelledby="result-title" class="result">
+        <div class="result-heading">
+          <div><p class="eyebrow section-kicker" id="result-kind">THE ARENA</p><h2 id="result-title">Your 2v2 lineup</h2></div>
+          <button type="button" class="outline-button" id="save"><span data-icon="bookmark"></span><span>Save duo</span></button>
+        </div>
+        <p class="error" id="error" role="status" hidden></p>
+        <div id="output" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <p>Unofficial fan tool. Card art © Supercell.</p>
+      <div>
+        <a href="https://royaleapi.com/decks/popular?lang=de&amp;max_elixir=9&amp;max_retro_royale_trophies=10000&amp;max_trophies=15000&amp;min_elixir=1&amp;mode=detail&amp;players=TvT&amp;size=20&amp;sort=pop&amp;time=7d&amp;type=TeamVsTeam" target="_blank" rel="noopener">RoyaleAPI</a>
+        <a href="https://royaletrack.com/en/decks/2v2" target="_blank" rel="noopener">RoyaleTrack</a>
+        <a href="https://www.deckshop.pro/check" target="_blank" rel="noopener">Deck Shop</a>
+        <button type="button" class="plain" data-open="method">How rolls work</button>
+      </div>
+    </footer>
+  </main>
+
+  <dialog id="pool" aria-labelledby="pool-title">
+    <div class="dialog-head"><div><h2 id="pool-title">Card pool</h2><p id="pool-summary"></p></div><button class="icon-button" data-close aria-label="Close card pool" type="button" data-icon="x"></button></div>
+    <div class="pool-options">
+      <label for="card-search" class="search-wrap"><span data-icon="search"></span><input id="card-search" type="search" placeholder="Search cards…" aria-label="Search cards"></label>
+      <label class="sr-only" for="card-filter">Filter cards</label>
+      <select id="card-filter"><option value="all">All cards</option><option value="evo">Evolutions</option><option value="hero">Heroes</option><option value="champion">Champions</option><option value="tower">Tower troops</option><option value="troop">Troops</option><option value="spell">Spells</option><option value="building">Buildings</option><option value="locked">Locked</option><option value="banned">Banned</option></select>
+    </div>
+    <div class="pool-actions" id="pool-actions">
+      <span>Click a card to</span>
+      <fieldset class="segmented pool-segmented" aria-label="Card action">
+        <label><input type="radio" name="pool-action" value="p1" checked><span><i data-icon="lock"></i>Lock P1</span></label>
+        <label id="pool-p2"><input type="radio" name="pool-action" value="p2"><span><i data-icon="lock"></i>Lock P2</span></label>
+        <label><input type="radio" name="pool-action" value="ban"><span><i data-icon="ban"></i>Ban</span></label>
+      </fieldset>
+      <span class="pool-preferences" id="pool-preferences"></span>
+      <button type="button" class="plain" id="clear-prefs">Clear all</button>
+    </div>
+    <div id="pool-note" class="pool-note" role="status"></div>
+    <div id="pool-grid" class="pool-grid"></div>
+    <div class="dialog-foot"><span id="pool-detail">Up to 3 locks per player. Applied on your next roll.</span><button type="button" class="outline-button" data-close>Done</button></div>
+  </dialog>
+
+  <dialog id="saved" aria-labelledby="saved-title">
+    <div class="dialog-head"><div><h2 id="saved-title">Saved rolls</h2><p>Saved on this device.</p></div><button class="icon-button" data-close aria-label="Close saved rolls" type="button" data-icon="x"></button></div>
+    <div id="saved-list" class="saved-list"></div>
+  </dialog>
+
+  <dialog id="qr" aria-labelledby="qr-title">
+    <div class="dialog-head"><div><h2 id="qr-title">Scan deck</h2><p>Open your phone’s camera and scan the code.</p></div><button class="icon-button" data-close aria-label="Close deck QR code" type="button" data-icon="x"></button></div>
+    <div class="qr-content">
+      <img id="qr-image" width="216" height="216" alt="QR code for the Clash Royale deck import">
+      <div>
+        <a id="qr-link" class="outline-button" target="_blank" rel="noopener"><span data-icon="link"></span>Copy to Clash</a>
+        <ul id="qr-slots"></ul>
+        <p>Enable the listed Evos and Heroes after import.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="method" aria-labelledby="method-title">
+    <div class="dialog-head"><div><h2 id="method-title">How rolls work</h2></div><button class="icon-button" data-close aria-label="Close methodology" type="button" data-icon="x"></button></div>
+    <div class="method-copy">
+      <p>Each roll starts with deck archetypes seen in RoyaleAPI’s normal 2v2 data or on RoyaleTrack’s 2v2 duo leaderboard. Meta stays close to the starting list, Balanced swaps up to three cards, and Wild makes up to five swaps.</p>
+      <p>Every deck keeps its main tower threat and checks for air defense, swarm clear, tank defense and a spell. Duo rolls also check the team for a small spell, a heavy or building-removal spell and enough distinct air answers.</p>
+      <p>A tracked matchup means the combination of tower threats appeared in RoyaleTrack’s data. A generated list is a remix, so its win rate is unknown.</p>
+      <p>The December 2 roster includes 123 battle cards, four Tower Troops, 45 Evolutions and 18 Heroes. Barbarian King and Archer Queen’s Evolution are scheduled for December 7.</p>
+      <p>The Evolution slot takes an Evo. The Hero slot takes a Hero or Champion. The Wild slot accepts any of those three. Use the selectors to match the forms you own.</p>
+      <p>Copy to Clash and the phone QR carry the eight cards and Tower Troop. Check the slot selections after import and activate the shown Evos and Heroes in-game.</p>
+      <p>Spirit Empress uses the 6-elixir form for the displayed average. Mirror’s cost is estimated from the rest of the deck.</p>
+      <p><a href="https://deckai.app/wiki/card-release-history" target="_blank" rel="noopener">Card and form catalog</a> · <a href="https://www.deckbeacon.app/guides/how-to-copy-a-clash-royale-deck" target="_blank" rel="noopener">Import format</a> · <a href="https://support.clashroyale.com/hc/en-us/articles/49484924205595-Cards-Decks" target="_blank" rel="noopener">Supercell deck slots</a> · <a href="https://supercell.com/en/games/clashroyale/blog/release-notes/new-season-fight-the-holiday-spirit/" target="_blank" rel="noopener">December season</a></p>
+    </div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
