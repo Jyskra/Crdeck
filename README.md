@@ -16,7 +16,7 @@ Open [localhost:8000](http://localhost:8000). The app has no build step or runti
 
 In **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/docs`, and save. GitHub Pages deploys pushes that change the published files. The app uses relative paths so it works from the repository's Pages URL or a custom domain.
 
-The roster and forms are a dated snapshot. Update `docs/cards.js`, `docs/forms.js`, and the corresponding artwork when cards or forms change. The deck archetypes and pairing notes are in `docs/meta.js`.
+The roster and forms are a dated snapshot. Update `docs/cards.js`, `docs/forms.js`, and the corresponding artwork when cards or forms change. The generator drafts each deck in `docs/engine.js` using card roles, win-condition styles, and card synergies from `docs/meta.js`.
 
 ## Credits
 

@@ -1,5 +1,5 @@
 import { cards, towerTroops } from './cards.js';
-import { generate, openingRoll, cardMap, average, ownCoverage } from './engine.js';
+import { generate, cardMap, average, ownCoverage } from './engine.js';
 import { forms } from './forms.js';
 import { arrangedCards, changeSlot, formLabel, linkFor, readToken, slotNames, slotOptions, withLoadouts } from './loadout.js';
 import { qrcode } from './vendor/qrcode.mjs';
@@ -41,10 +41,11 @@ try {
 } catch { saved = []; }
 
 const modeDescriptions = {
-  tight:'Stay close to familiar 2v2 archetypes.',
-  balanced:'Keep the core. Mix up the support cards.',
-  wild:'Swap more cards while keeping key roles covered.',
+  tight:'Favor familiar card combos and 2v2 pairings.',
+  balanced:'Mix strong combos with a wider card pool.',
+  wild:'Try more unusual picks with the same coverage checks.',
 };
+const recentRolls = [];
 const gameFormat = () => choice('format');
 const isSolo = () => gameFormat() === 'solo';
 const deckSignature = roll => JSON.stringify(roll.decks.map(deck => [deck.signature,...slotNames.map(slot => deck.slots[slot]),deck.slots.tower]));
@@ -81,7 +82,8 @@ function cardButton(name,player,form) {
   const title = fromPool ? [label,...markers.map(value => 'locked for '+value),isBanned ? 'banned' : ''].filter(Boolean).join(', ')
     : `${markers.length ? 'Unlock' : 'Lock'} ${label} for player ${player+1}`;
   const badge = form ? `<span class="form-badge ${form}" aria-hidden="true">${formBadges[form]}</span>` : '';
-  return `<button type="button" class="card-button ${card.rarity}${form ? ' form-'+form : ''}${markers.length?' marked':''}${isBanned?' banned':''}" ${control} data-name="${name}" title="${title}" aria-label="${title}" aria-pressed="${selected}"><span class="cost" aria-hidden="true">${prettyCost(card)}</span>${markers.length||isBanned ? `<span class="lock-mark" aria-hidden="true">${isBanned ? icon('ban') : fromPool ? markers.join('/') : icon('lock')}</span>` : ''}${image}${badge}<span class="card-name">${name}</span></button>`;
+  const portrait = fromPool ? image + badge : `<span class="card-portrait">${image}${badge}</span>`;
+  return `<button type="button" class="card-button ${card.rarity}${form ? ' form-'+form : ''}${markers.length?' marked':''}${isBanned?' banned':''}" ${control} data-name="${name}" title="${title}" aria-label="${title}" aria-pressed="${selected}"><span class="cost" aria-hidden="true">${prettyCost(card)}</span>${markers.length||isBanned ? `<span class="lock-mark" aria-hidden="true">${isBanned ? icon('ban') : fromPool ? markers.join('/') : icon('lock')}</span>` : ''}${portrait}<span class="card-name">${name}</span></button>`;
 }
 
 function slotView(deck,index,slot) {
@@ -154,17 +156,22 @@ function render(animate=false) {
   byId('output').innerHTML = `<div class="${animate ? 'reveal' : ''}"><div class="lineup${solo ? ' solo' : ''}">${result.decks.map((deck,index)=>deckView(deck,index,solo)).join('')}</div><p class="import-note">${icon('link')}Deck links include the eight cards and tower troop. Enable the shown Evos and Heroes in Clash Royale.</p>${coverageView(result)}</div>`;
 }
 
-function roll() {
-  const options = {mode:choice('mode'),format:gameFormat(),style:byId('style').value,locks:locks.map(set=>[...set]),banned:[...banned],previous:result};
+function roll(animate=true) {
+  const options = {
+    mode:choice('mode'), format:gameFormat(), style:byId('style').value,
+    locks:locks.map(set=>[...set]), banned:[...banned], recent:recentRolls,
+  };
   const next = generate(options);
   const error = byId('error');
   error.hidden = Boolean(next);
   if (!next) {
-    error.textContent = 'Couldn’t find a balanced roll with those settings. Try Wild, Surprise me, or loosen a card preference.';
+    error.textContent = 'No lineup matched those settings. Try Surprise me or change a lock or ban.';
     return;
   }
+  recentRolls.unshift(next);
+  if (recentRolls.length > 5) recentRolls.pop();
   result = withLoadouts(next);
-  render(true);
+  render(animate);
 }
 
 function editPreference(name,action) {
@@ -339,7 +346,7 @@ byId('output').addEventListener('change',event => {
   byId(select.id).focus({preventScroll:true});
 });
 
-byId('roll').addEventListener('click',roll);
+byId('roll').addEventListener('click',() => roll());
 byId('save').addEventListener('click',toggleSave);
 byId('card-search').addEventListener('input',renderPool);
 byId('card-filter').addEventListener('change',renderPool);
@@ -361,5 +368,4 @@ document.addEventListener('keydown',event => {
   roll();
 });
 
-result = withLoadouts(openingRoll());
-render();
+roll(false);
