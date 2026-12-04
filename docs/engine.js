@@ -77,6 +77,9 @@ export function ownCoverage(deck) {
   };
 }
 
+export const HISTORY_LIMIT = 30;
+export const LOCK_LIMIT = 3;
+const NOVELTY_LIMIT = 5;
 const modes = {
   tight: { randomness: 4.0, synergy: 1.55, tracking: 2.8 },
   balanced: { randomness: 6.6, synergy: 1.15, tracking: 1.7 },
@@ -85,36 +88,47 @@ const modes = {
 
 function preferences(rolls, player) {
   const use = new Map();
+  const frequency = new Map();
+  let samples = 0;
+  for (const roll of rolls.slice(0, HISTORY_LIMIT)) for (const deck of roll.decks) {
+    samples++;
+    for (const name of deck.cards) frequency.set(name, (frequency.get(name) || 0) + 1);
+  }
+  for (const [name, count] of frequency) frequency.set(name, count / Math.max(8, samples));
   const wins = new Map();
-  rolls.slice(0, 5).forEach((roll, index) => {
+  rolls.slice(0, NOVELTY_LIMIT).forEach((roll, index) => {
     const deck = roll.decks[player];
     if (!deck) return;
     const weight = 1 / (1 + index * 0.48);
     for (const name of deck.cards) use.set(name, (use.get(name) || 0) + weight);
     wins.set(deck.win, (wins.get(deck.win) || 0) + weight);
   });
-  return { use, wins };
+  return { use, wins, frequency };
 }
 
 function getAnchors(style, locked, banned, history, mode) {
+  const lockedWins = locked.filter(name => winStyles[name]);
   return Object.entries(winStyles).flatMap(([win, available]) => {
-    if (banned.has(win) || (style !== 'any' && !available.includes(style))) return [];
+    if (banned.has(win) || (style !== 'any' && !available.includes(style))
+      || (lockedWins.length >= 2 && !lockedWins.includes(win))) return [];
     const playstyle = style === 'any'
-      ? available[Math.floor(Math.random() * available.length)]
+      ? available[Math.floor(mode.random() * available.length)]
       : style;
     const weight = (locked.includes(win) ? 5 : 0)
-      - 4 * (history.wins.get(win) || 0) + Math.random() * mode.randomness;
+      - 4 * (history.wins.get(win) || 0) + mode.random() * mode.randomness;
     return [{ win, style: playstyle, target: styles[playstyle].target, weight }];
   }).sort((a, b) => b.weight - a.weight);
 }
 
-function missingRoles(draft, anchor) {
+function missingRoles(draft, anchor, solo = false) {
   const requirements = [];
   if (total(draft, 'air') < 2) requirements.push([card => card.air, 3.6]);
   if (!total(draft, 'stableAir')) requirements.push([card => card.stableAir, 4.5]);
   if (!total(draft, 'tank')) requirements.push([card => card.tank, 4.3]);
   if (!total(draft, 'splash')) requirements.push([card => card.splash, 3.6]);
   if (!total(draft, 'damage')) requirements.push([card => card.damage, 4.4]);
+  if (solo && !total(draft, 'small')) requirements.push([card => card.small, 5]);
+  if (solo && !total(draft, 'heavy')) requirements.push([card => card.heavy, 5]);
   if (anchor.win === 'Graveyard' && !draft.some(name => frontLine.has(name))) {
     requirements.push([card => frontLine.has(card.name), 3.8]);
   }
@@ -140,14 +154,14 @@ function archetypeFit(card, anchor) {
 }
 
 function buildDeck(anchor, context) {
-  const { pool, locked, mode, history } = context;
+  const { pool, locked, mode, history, solo } = context;
   const draft = [...new Set([anchor.win, ...locked])];
   const winLimit = Math.max(2, total(draft, 'win'));
   const championLimit = Math.max(1, total(draft, 'champion'));
-  if (championLimit > 2 || total(draft, 'structure') > 2) return null;
+  if (draft.length > 8 || championLimit > 2 || total(draft, 'structure') > 2 || total(draft, 'spell') > 3) return null;
 
   while (draft.length < 8) {
-    const needs = missingRoles(draft, anchor);
+    const needs = missingRoles(draft, anchor, solo);
     const buildings = total(draft, 'structure');
     const champions = total(draft, 'champion');
     const winCount = total(draft, 'win');
@@ -191,7 +205,8 @@ function buildDeck(anchor, context) {
       const score = coverage + archetypeFit(card, anchor) + versatility
         + mode.synergy * synergy
         - 0.88 * Math.abs(card.cost - idealCost) - tooMany
-        - 1.15 * (history.use.get(card.name) || 0) + Math.random() * mode.randomness;
+        - 1.15 * (history.use.get(card.name) || 0)
+        - 12 * (history.frequency.get(card.name) || 0) + mode.random() * mode.randomness;
       if (score > bestScore) {
         best = card;
         bestScore = score;
@@ -202,15 +217,16 @@ function buildDeck(anchor, context) {
   }
 
   const elixir = average(draft);
-  if (elixir < 2.45 || elixir > 4.85 || missingRoles(draft, anchor).length) return null;
+  if (elixir < 2.45 || elixir > 4.85 || missingRoles(draft, anchor, solo).length) return null;
   const links = combinations.reduce((count, [first, second, weight]) =>
     count + (draft.includes(first) && draft.includes(second) ? weight : 0), 0);
   const recent = draft.reduce((count, name) => count + (history.use.get(name) || 0), 0);
+  const popularity = draft.reduce((sum, name) => sum + (history.frequency.get(name) || 0), 0);
   const score = 0.65 * links + Math.min(total(draft, 'stableAir'), 3)
     + Number(total(draft, 'small') > 0) + Number(total(draft, 'heavy') > 0)
     + 0.4 * Math.min(total(draft, 'evolve') + total(draft, 'hero') + total(draft, 'champion'), 3)
-    - 2 * Math.abs(elixir - anchor.target) - 0.52 * recent
-    - 2.8 * (history.wins.get(anchor.win) || 0) + Math.random() * mode.randomness * 0.6;
+    - 2 * Math.abs(elixir - anchor.target) - 0.52 * recent - 3.5 * popularity
+    - 2.8 * (history.wins.get(anchor.win) || 0) + mode.random() * mode.randomness * 0.6;
   return {
     cards: draft, win: anchor.win, style: anchor.style,
     label: `${anchor.win} · ${styles[anchor.style].label}`,
@@ -224,7 +240,7 @@ function candidateDecks(context, anchors, attempts, offset, end) {
   for (const anchor of anchors.slice(offset, end)) {
     for (let trial = 0; trial < attempts; trial++) {
       const deck = buildDeck(anchor, context);
-      if (!deck || context.previous?.signature === deck.signature) continue;
+      if (!deck || context.recentSignatures.has(deck.signature)) continue;
       decks.set(deck.signature, deck);
     }
   }
@@ -240,13 +256,13 @@ function chooseDuo(first, second, mode, recent) {
     const overlap = a.cards.filter(name => b.cards.includes(name));
     if (overlap.length > 4 || total([...new Set([...a.cards, ...b.cards])], 'stableAir') < 2) continue;
     const pair = sortedKey([a.win, b.win]);
-    const oldPair = recent.some(roll => roll.decks.length === 2 && sortedKey(roll.decks.map(x => x.win)) === pair);
+    const oldPair = recent.slice(0, NOVELTY_LIMIT).some(roll => roll.decks.length === 2 && sortedKey(roll.decks.map(x => x.win)) === pair);
     const known = tracked.has(pair);
     const teamSynergy = synergyByCard.get(a.win).get(b.win) || 0;
     const value = a.score + b.score + (known ? mode.tracking : 0)
       + 0.65 * teamSynergy + (a.style === b.style ? -1.2 : 0.7)
       - 1.5 * Number(a.win === b.win) - 1.6 * overlap.length - 3.2 * Number(oldPair)
-      - 1.75 * Math.max(0, mean - 3.8) + Math.random() * mode.randomness * 0.35;
+      - 1.75 * Math.max(0, mean - 3.8) + mode.random() * mode.randomness * 0.35;
     if (value > bestScore) {
       bestScore = value;
       best = { decks: [a, b], observed: known };
@@ -278,16 +294,23 @@ function addPlan(roll) {
 }
 
 export function generate({
-  mode = 'balanced', format = 'duo', style = 'any', locks = [[], []], banned = [], recent = [],
+  mode = 'balanced', format = 'duo', style = 'any', locks = [[], []], banned = [], recent = [], rng = Math.random,
 } = {}) {
-  const settings = modes[mode] || modes.balanced;
+  if (!['solo', 'duo'].includes(format) || (style !== 'any' && !Object.hasOwn(styles, style))
+    || typeof rng !== 'function' || !Array.isArray(locks) || !Array.isArray(banned)
+    || !Array.isArray(recent)) return null;
+  const settings = { ...(Object.hasOwn(modes, mode) ? modes[mode] : modes.balanced), random: rng };
   const forbidden = new Set(banned);
   const pool = [...profiles.values()].filter(card => !forbidden.has(card.name));
   const solo = format === 'solo';
-  const players = locks.slice(0, solo ? 1 : 2).map((locked, player) => {
+  const playerCount = solo ? 1 : 2;
+  if (locks.length < playerCount || locks.slice(0, playerCount).some(locked => !Array.isArray(locked)
+    || locked.length > LOCK_LIMIT || new Set(locked).size !== locked.length)) return null;
+  const recentSignatures = new Set(recent.slice(0, NOVELTY_LIMIT).flatMap(roll => roll.decks.map(deck => sortedKey(deck.cards))));
+  const players = locks.slice(0, playerCount).map((locked, player) => {
     const history = preferences(recent, player);
     return {
-      context: { pool, locked, mode: settings, history, previous: recent[0]?.decks[player] },
+      context: { pool, locked, mode: settings, history, recentSignatures, solo },
       anchors: getAnchors(player === 0 ? style : 'any', locked, forbidden, history, settings),
     };
   });

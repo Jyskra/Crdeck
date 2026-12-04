@@ -21,3 +21,7 @@ The roster and forms are a dated snapshot. Update `docs/cards.js`, `docs/forms.j
 ## Credits
 
 Unofficial fan project. Clash Royale and card artwork belong to Supercell. In-app methodology lists card catalog and deck data sources. The QR library's MIT notice is in `docs/vendor/LICENSE.txt`.
+
+## Tests
+
+Run `npm test` with Node.js 22 or newer (no dependencies). `npm run benchmark` runs 10,000 duo rolls per mode on POSIX shells. The deterministic regression tests cover card constraints, recent-history novelty, style costs, solo spells, loadout slots and import IDs. GitHub Actions runs the regression suite on pushes and pull requests. The browser keeps the last 30 successful rolls locally; the last five are used for exact-deck exclusion and the longer window reduces overused cards. Solo rolls require both a small and a heavy spell; incompatible locks or bans can therefore return no result.

@@ -1,5 +1,5 @@
 import { cards, towerTroops } from './cards.js';
-import { generate, cardMap, average, ownCoverage } from './engine.js';
+import { generate, cardMap, average, ownCoverage, HISTORY_LIMIT, LOCK_LIMIT } from './engine.js';
 import { forms } from './forms.js';
 import { arrangedCards, changeSlot, formLabel, linkFor, readToken, slotNames, slotOptions, withLoadouts } from './loadout.js';
 import { qrcode } from './vendor/qrcode.mjs';
@@ -29,7 +29,7 @@ const icons = {
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon); });
 
-const limits = 3;
+const limits = LOCK_LIMIT;
 let locks = [new Set(),new Set()];
 let banned = new Set();
 let result = null;
@@ -45,7 +45,23 @@ const modeDescriptions = {
   balanced:'Mix strong combos with a wider card pool.',
   wild:'Try more unusual picks with the same coverage checks.',
 };
+const historyKey = 'duo-roll-history-v1';
 const recentRolls = [];
+try {
+  const stored = JSON.parse(localStorage.getItem(historyKey) || '[]');
+  if (Array.isArray(stored)) for (const roll of stored.slice(0, HISTORY_LIMIT)) {
+    if (!Array.isArray(roll?.decks) || ![1, 2].includes(roll.decks.length)) continue;
+    if (!roll.decks.every(deck => Array.isArray(deck?.cards) && deck.cards.length === 8
+      && new Set(deck.cards).size === 8 && deck.cards.every(name => cardMap.has(name))
+      && deck.cards.includes(deck.win))) continue;
+    recentRolls.push({decks: roll.decks.map(({cards, win}) => ({cards, win}))});
+  }
+} catch { /* Storage is optional; keep rolling in memory. */ }
+function persistHistory() {
+  try { localStorage.setItem(historyKey, JSON.stringify(recentRolls.map(roll => ({
+    decks: roll.decks.map(({cards, win}) => ({cards, win})),
+  })))); } catch { /* Storage can be unavailable or full. */ }
+}
 const gameFormat = () => choice('format');
 const isSolo = () => gameFormat() === 'solo';
 const deckSignature = roll => JSON.stringify(roll.decks.map(deck => [deck.signature,...slotNames.map(slot => deck.slots[slot]),deck.slots.tower]));
@@ -169,7 +185,8 @@ function roll(animate=true) {
     return;
   }
   recentRolls.unshift(next);
-  if (recentRolls.length > 5) recentRolls.pop();
+  if (recentRolls.length > HISTORY_LIMIT) recentRolls.pop();
+  persistHistory();
   result = withLoadouts(next);
   render(animate);
 }

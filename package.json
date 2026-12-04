@@ -1,0 +1,9 @@
+{
+  "name": "crdeck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "benchmark": "ROLLS=10000 node --test"
+  }
+}
